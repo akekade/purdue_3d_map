@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Data } from './data';
-/** Per-building data texture, 4 texels each: [wall, style] [trim, floors] [floorHeight*20, seed, purdue, state] [unused] */
+/** Per-building data texture, 4 texels each: [wall, style] [trim, floors] [floorHeight*20, seed, purdue, state (0 normal, 1 filtered, 2 selected, 3 class)] [unused] */
 export class Mats {
   tex: THREE.DataTexture; arr: Uint8Array; w = 1024;
   u = { uMat: { value: null as unknown as THREE.Texture }, uHov: { value: -1 }, uNight: { value: 0 }, uDim: { value: 0 }, uLamp: { value: null as unknown as THREE.Texture }, uExt: { value: new THREE.Vector4() } };
@@ -28,7 +28,7 @@ function hook(m: THREE.Material, u: Record<string, THREE.IUniform>, f: (s: { ver
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u); f(s); }; m.customProgramCacheKey = () => key;
 }
 const SEL = `#include <opaque_fragment>
-if(matTex(vB,2).a*255.>1.5)gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.72,.16),.5);else if(abs(float(vB)-uHov)<.5)gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.83,.42),.3);`;
+float stv=matTex(vB,2).a*255.;if(stv>2.5)gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.23,.5,.95),.42);else if(stv>1.5)gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.72,.16),.5);else if(abs(float(vB)-uHov)<.5)gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.83,.42),.3);`;
 /** Plain coloured walls with simple window shapes that light up at night. */
 export function wallMaterial(mats: Mats) {
   const m = mats.toon();

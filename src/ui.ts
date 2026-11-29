@@ -1,6 +1,6 @@
 import type { Bld } from './data';
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
-const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+export const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 export const CATS: [string, string][] = [['academic', 'Academic & admin'], ['residence', 'Residence'], ['dining', 'Dining'], ['student', 'Student life'], ['athletics', 'Athletics'], ['parking', 'Parking'], ['facilities', 'Facilities'], ['airport', 'Airport']];
 const catName = (c: string) => CATS.find(x => x[0] === c)?.[1] ?? 'West Lafayette';
 export const title = (b: Bld) => b.off ? b.off.map(o => o.t).join(' / ') : b.name ?? (b.pu ? 'Unnamed campus building' : b.addr ?? 'Building');

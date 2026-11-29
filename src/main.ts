@@ -6,6 +6,9 @@ import { Campus } from './scene';
 import { landmarks } from './landmarks';
 import { Picker } from './picking';
 import { chips, panel, search, tag, title } from './ui';
+import { RouteLayer, Router } from './route';
+import { locator } from './schedule';
+import { planner } from './planner';
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 async function boot() {
   const canvas = $<HTMLCanvasElement>('#gl'), lab = $<HTMLCanvasElement>('#labels'), lc = lab.getContext('2d')!;
@@ -21,6 +24,7 @@ async function boot() {
   const byCode = new Map<string, Bld>(), ids: Record<string, number> = {}; for (const b of d.blds) for (const o of b.off ?? []) { if (!byCode.has(o.c) || b.h * Math.sqrt(b.area) > byCode.get(o.c)!.h * Math.sqrt(byCode.get(o.c)!.area)) { byCode.set(o.c, b); ids[o.c] = b.i; } }
   const lm = landmarks(d, ids, campus.mats); scene.add(lm.group);
   const picker = new Picker(campus.pickGeos, lm.pick, []);
+  const router = new Router(d), route = new RouteLayer(); scene.add(route.group); let classIds = new Set<number>();
   let dirty = 2, sel: Bld | null = null, filter: string | null = null, shadowKey = '', walk = false, W = 1, H = 1; const need = () => { dirty = 2; };
   // --- camera -----------------------------------------------------------------
   const HOME = { t: new THREE.Vector3(640, 38, -130), p: new THREE.Vector3(470, 760, 900) }; let fly: null | { t0: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; a0: THREE.Vector3; a1: THREE.Vector3 } = null;
@@ -43,7 +47,7 @@ async function boot() {
     const dist = cam.position.distanceTo(walk ? cam.position : ctl.target), s = THREE.MathUtils.clamp((walk ? 220 : dist) * .75, 140, 1500), c = walk ? cam.position : ctl.target, g = s / 12, x = Math.round(c.x / g) * g, z = Math.round(c.z / g) * g, k = `${x.toFixed()},${z.toFixed()},${(s / 40).toFixed()}`; if (k === shadowKey) return; shadowKey = k;
     const y = groundAt(d, x, z); sun.target.position.set(x, y, z); sun.position.copy(sdir).multiplyScalar(1800).add(sun.target.position); const o = sun.shadow.camera; o.left = o.bottom = -s; o.right = o.top = s; o.near = 100; o.far = 3600; o.updateProjectionMatrix(); sun.shadow.normalBias = s / 900; r.shadowMap.needsUpdate = true;
   };
-  const states = () => { const sc = new Set(sel?.off?.map(o => o.c)); d.blds.forEach(b => campus.mats.setState(b.i, sel && (b === sel || b.off?.some(o => sc.has(o.c))) ? 2 : filter && b.off && b.cat === filter ? 1 : 0)); campus.mats.flush(); };
+  const states = () => { const sc = new Set(sel?.off?.map(o => o.c)); d.blds.forEach(b => campus.mats.setState(b.i, sel && (b === sel || b.off?.some(o => sc.has(o.c))) ? 2 : classIds.has(b.i) ? 3 : filter && b.off && b.cat === filter ? 1 : 0)); campus.mats.flush(); };
   // --- selection ----------------------------------------------------------------
   const select = (b: Bld | null, go = false) => {
     sel = b; states(); panel(b, () => select(null)); const c = b?.off?.[0].c; history.replaceState(null, '', c ? '#' + encodeURIComponent(c) : location.pathname + location.search);
@@ -80,6 +84,12 @@ async function boot() {
   addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys.delete(K[k] ?? k); }); addEventListener('blur', () => keys.clear());
   $('#pad').querySelectorAll('button').forEach(b => { const k = b.dataset.k!; b.onpointerdown = () => keys.add(k); b.onpointerup = b.onpointerleave = b.onpointercancel = () => keys.delete(k); });
   canvas.addEventListener('pointermove', e => { if (walk && e.buttons) { yaw += e.movementX * .0042; pitch = THREE.MathUtils.clamp(pitch + e.movementY * .0035, -1.1, 1.2); need(); } });
+  const walkAlong = (pts: THREE.Vector3[]) => { if (pts.length < 2) return; if (!walk) setWalk(true); const a = pts[0], b = pts[Math.min(6, pts.length - 1)]; cam.position.set(a.x, groundAt(d, a.x, a.z) + 1.8, a.z); yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); pitch = .12; shadowKey = ''; need(); };
+  const fitPts = (pts: THREE.Vector3[]) => { const bb = new THREE.Box3().setFromPoints(pts), c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()), R = THREE.MathUtils.clamp(Math.max(s.x, s.z) * 1.4 + 100, 180, 2600), a = walk ? 0 : az(); if (walk) setWalk(false);
+    // keep the route clear of the class panel on wide screens (shift the view so the route centres in the free part), and nudge toward the camera so the near end is not cut off
+    const sp = $('#sched'), occ = !sp.hidden && W > 720 ? sp.getBoundingClientRect().right : 0, D = R * Math.hypot(.55, .95), span = 2 * D * Math.tan(cam.fov * Math.PI / 360) * cam.aspect, sh = occ / 2 / W * span;
+    const t = c.clone().add(new THREE.Vector3(-Math.cos(a) * sh + Math.sin(a) * R * .12, 0, Math.sin(a) * sh + Math.cos(a) * R * .12)); flyTo(t, new THREE.Vector3(t.x + Math.sin(a) * R * .55, t.y + R * .95, t.z + Math.cos(a) * R * .55)); };
+  const plan = planner({ find: locator(d.blds, byCode), router, layer: route, go: b => select(b, true), fit: fitPts, walk: walkAlong, mark: ids => { classIds = ids; states(); need(); }, need });
   // --- labels -----------------------------------------------------------------------
   const L = d.blds.filter(b => b.off && b.off.some(o => byCode.get(o.c) === b)).sort((a, b) => b.area - a.area).map(b => ({ b, t: tag(b), v: new THREE.Vector3(b.x, (b.z ?? 0) + b.h + 5, -b.y) })), v = new THREE.Vector3();
   const drawLabels = () => {
@@ -89,6 +99,11 @@ async function boot() {
       if (!on && used.some(u => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1])) return; used.push(q);
       lc.fillStyle = on ? '#ffc23d' : 'rgba(27,25,22,.82)'; lc.beginPath(); lc.roundRect(x - w / 2, y - 9, w, 18, 4); lc.fill(); if (on) { lc.beginPath(); lc.moveTo(x - 5, y + 8); lc.lineTo(x + 5, y + 8); lc.lineTo(x, y + 15); lc.fill(); } lc.fillStyle = on ? '#1b1916' : '#f7f3ea'; lc.fillText(t, x, y + .5); void b;
     };
+    const pin = (b: Bld, n: string) => {
+      v.set(b.x, (b.z ?? 0) + b.h + 6, -b.y).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return; const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H - 14, w = Math.max(22, lc.measureText(n).width + 14);
+      used.push([x - w / 2 - 2, y - 13, x + w / 2 + 2, y + 13]); lc.fillStyle = '#1f5fd1'; lc.beginPath(); lc.roundRect(x - w / 2, y - 11, w, 22, 11); lc.fill(); lc.beginPath(); lc.moveTo(x - 5, y + 9); lc.lineTo(x + 5, y + 9); lc.lineTo(x, y + 16); lc.fill(); lc.strokeStyle = '#fff'; lc.lineWidth = 2; lc.beginPath(); lc.roundRect(x - w / 2, y - 11, w, 22, 11); lc.stroke(); lc.fillStyle = '#fff'; lc.fillText(n, x, y + .5);
+    };
+    lc.font = '700 12px ui-sans-serif,system-ui,sans-serif'; for (const p of plan.pins()) pin(p.b, p.n); lc.font = '600 12px ui-sans-serif,system-ui,sans-serif';
     if (sel) box(sel, sel.off ? sel.off.map(o => o.n).join(' / ') : title(sel).slice(0, 28), new THREE.Vector3(sel.x, (sel.z ?? 0) + sel.h + 8, -sel.y), true);
     if (!$<HTMLInputElement>('#c-labels').checked) return; const far = walk ? 350 : 3000;
     for (const l of L) { if (l.b === sel || (filter && l.b.cat !== filter) || l.v.distanceTo(cam.position) > far) continue; box(l.b, l.t, l.v, false); }
@@ -112,6 +127,6 @@ async function boot() {
   };
   requestAnimationFrame(frame); $('#loading').classList.add('done'); setTimeout(() => $('#loading').remove(), 600); setTimeout(() => $('#hint').classList.add('gone'), 12000);
   const fromHash = () => { const c = decodeURIComponent(location.hash.slice(1)).toUpperCase(), b = byCode.get(c) ?? d.blds.find(x => x.off?.some(o => o.n === c)); if (b) select(b, true); }; fromHash(); addEventListener('hashchange', fromHash);
-  Object.assign(window as unknown as Record<string, unknown>, { __app: { d, cam, ctl, select, byCode, campus, stats, need, setTime, get sel() { return sel; }, screen(b: Bld, up = .9) { v.set(b.x, (b.z ?? 0) + b.h * up, -b.y).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }, idle: () => !fly && dirty <= 0 } });
+  Object.assign(window as unknown as Record<string, unknown>, { __app: { d, cam, ctl, select, plan, router, byCode, campus, stats, need, setTime, get sel() { return sel; }, screen(b: Bld, up = .9) { v.set(b.x, (b.z ?? 0) + b.h * up, -b.y).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }, idle: () => !fly && dirty <= 0 } });
 }
 boot().catch(e => { console.error(e); $('#lmsg').textContent = e?.message ?? 'Could not load the campus data.'; $('#loading').classList.add('err'); });

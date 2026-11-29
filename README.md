@@ -13,6 +13,7 @@ For hosting: `npm run build`, then upload `dist/` to any static host (GitHub Pag
 - Drag to move, right-drag to rotate, scroll to zoom. Click a building for its number; double-click to fly to it.
 - Press `/` to search by number (1154), code (POTR) or name. Links like `#POTR` open straight to a building.
 - **Walk** drops you to street level.
+- **My classes**: import a calendar file (.ics) or type classes like `CS 18000 WALC 1055 MWF 9:30-10:20`. Pick a day to see your classes in order, numbered on the map, with the walking time between each pair. **Show** draws the route; **Walk it** starts street-level walking at the route's start. Your schedule is saved in your browser only and never sent anywhere.
 
 ## What is measured and what is assumed
 | Thing | Source |
@@ -23,6 +24,7 @@ For hosting: `npm run build`, then upload `dist/` to any static host (GitHub Pag
 | Roof colours | Typical colour of each roof in the State of Indiana 2023 aerial photo, snapped to a small palette |
 | Roads, paths, lawns, courts, water | Drawn as flat shapes from OpenStreetMap |
 | Street lamps | Decorative: spaced along roads and main paths, not surveyed |
+| Walking routes | OpenStreetMap footways, paths, steps and streets; doors from OSM entrances, or the outline point nearest a path where none are mapped. Times assume 1.35 m/s and ignore indoor shortcuts, stairs inside buildings and traffic lights |
 | Wall colours | `pipeline/materials.json`. Each building's panel says whether it was checked against a photo, described in print, or assumed |
 | Windows | Drawn procedurally; counts and positions are not real |
 
@@ -36,6 +38,7 @@ python3 -m venv .venv && .venv/bin/pip install numpy "laspy[lazrs]" pyproj shape
 .venv/bin/python pipeline/ept_index.py && .venv/bin/python pipeline/lidar.py   # ~3 min
 .venv/bin/python pipeline/imagery.py
 .venv/bin/python pipeline/build.py && .venv/bin/python pipeline/ground.py && .venv/bin/python pipeline/export.py
+.venv/bin/python pipeline/walkgraph.py       # walking network, after build.py
 ```
 Raw downloads are cached in `data/raw`; for a colour change only, `export.py` alone is enough (for a number, `build.py` then `export.py`).
 
