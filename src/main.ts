@@ -58,7 +58,12 @@ async function boot() {
   canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY, performance.now()]; moved = false; $('#hint').classList.add('gone'); (document.activeElement as HTMLElement)?.blur?.(); });
   canvas.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) moved = true; if (e.pointerType === 'mouse') { hx = e.clientX; hy = e.clientY; if (e.buttons) { tip.hidden = true; hx = -1; } } });
   canvas.addEventListener('pointerleave', () => { hx = -1; tip.hidden = true; if (campus.mats.u.uHov.value !== -1) { campus.mats.u.uHov.value = -1; need(); } });
-  canvas.addEventListener('pointerup', e => { if (moved || e.button !== 0 || performance.now() - down[2] > 600) return; select(valid(inBox(e.clientX, e.clientY))); });
+  let lastTap = [0, 0, 0];   // touch screens rarely send dblclick, so detect a double tap here
+  canvas.addEventListener('pointerup', e => {
+    if (moved || e.button !== 0 || performance.now() - down[2] > 600) return; const b = valid(inBox(e.clientX, e.clientY)), now = performance.now();
+    const dbl = e.pointerType !== 'mouse' && now - lastTap[0] < 380 && Math.hypot(e.clientX - lastTap[1], e.clientY - lastTap[2]) < 30; lastTap = dbl ? [0, 0, 0] : [now, e.clientX, e.clientY];
+    select(b, dbl && !!b);
+  });
   canvas.addEventListener('dblclick', e => { const b = valid(inBox(e.clientX, e.clientY)); if (b) select(b, true); });
   const hover = (now: number) => {
     if (hx < 0 || now - hoverAt < 70) return; hoverAt = now; const b = valid(inBox(hx, hy)), id = b ? b.i : -1; if (id !== campus.mats.u.uHov.value) { campus.mats.u.uHov.value = id; need(); canvas.style.cursor = b ? 'pointer' : ''; }

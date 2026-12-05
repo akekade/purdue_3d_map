@@ -7,10 +7,13 @@ Interactive cartoon-style 3D model of Purdue's West Lafayette campus. Unofficial
 npm install        # first time only
 npm run dev        # then open the printed address
 ```
-For hosting: `npm run build`, then upload `dist/` to any static host (GitHub Pages, Vercel, Netlify). All model data ships in `public/data`, so nothing else is needed and the app makes no outside requests.
+Live at **https://akekade.github.io/purdue_3d_map/**. Every push to `main` rebuilds and redeploys it through GitHub Actions (`.github/workflows/deploy.yml`); the repo's Pages source is set to "GitHub Actions". It also runs on any other static host: `npm run build`, then upload `dist/`. All model data ships in `public/data`, so nothing else is needed and the app makes no outside requests.
+
+On a phone, open the link in Safari or Chrome. *Share → Add to Home Screen* (iPhone) or *Install app* (Android) gives it an icon and full screen.
 
 ## Use
 - Drag to move, right-drag to rotate, scroll to zoom. Click a building for its number; double-click to fly to it.
+- On a phone: one finger moves, two fingers pinch to zoom and twist to rotate. Tap a building for its number; double-tap to fly to it.
 - Press `/` to search by number (1154), code (POTR) or name. Links like `#POTR` open straight to a building.
 - **Walk** drops you to street level.
 - **My classes**: import a calendar file (.ics) or type classes like `CS 18000 WALC 1055 MWF 9:30-10:20`. Pick a day to see your classes in order, numbered on the map, with the walking time between each pair. **Show** draws the route; **Walk it** starts street-level walking at the route's start. Your schedule is saved in your browser only and never sent anywhere.

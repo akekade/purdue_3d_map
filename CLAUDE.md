@@ -108,6 +108,13 @@ Pipeline (Python venv in `.venv`, see README for the pip list):
 - Phone GPS "you are here" (needs a lat/lon -> local metres conversion in the browser).
 - Step-free routing (avoid `highway=steps`) and indoor connections.
 
+## Hosting and phones
+
+- Live at https://akekade.github.io/purdue_3d_map/ (GitHub Pages). `.github/workflows/deploy.yml` builds and deploys on every push to `main`; Pages source is "GitHub Actions". `vite.config.js` uses `base: './'` so the sub-path works; keep asset URLs relative (`import.meta.env.BASE_URL`, `./manifest.webmanifest`).
+- GitHub Pages serves `geo.bin.gz` without `Content-Encoding`, so the loader unzips it itself; the loader also accepts hosts that do set it.
+- Phone support: `@media(max-width:720px)` turns the panels into bottom sheets; `env(safe-area-inset-*)` keeps controls clear of notches and home bars; touch double-tap is detected in the `pointerup` handler in `main.ts`, since phones rarely send `dblclick`. Home-screen install: `public/manifest.webmanifest` + `public/icon-*.png` (made from the favicon shapes). No service worker, so there is no offline mode.
+- Headless phone testing (Playwright `devices['iPhone 13']`) runs WebGL in software, so taps take about a second; test tap timing by dispatching `PointerEvent`s in the page instead.
+
 ## Workflow
 
 - After each significant feature: `npm run build` passes, then commit and push to `origin/main`.
