@@ -12,7 +12,12 @@ export interface Cls {
 }
 const KEY = 'pc3d.schedule.v1';
 export function load(): Cls[] { try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
-export function save(c: Cls[]) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* private mode: keep in memory only */ } }
+export function save(c: Cls[]) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* private mode: keep in memory only */ } if (c.length) keep(); }
+/** Ask the browser to treat this site's storage as persistent, so it is not cleared when the device runs low on space.
+ *  Asked only after the student saves classes (a user action, which Firefox requires for its prompt), once per page load.
+ *  Chrome grants or refuses silently (usually grants for sites added to the home screen); refusal just means normal storage. */
+let asked = false;
+function keep() { if (asked || !navigator.storage?.persist) return; asked = true; navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}); }
 export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const hm = (m: number) => { const h = Math.floor(m / 60), n = m % 60; return `${(h + 11) % 12 + 1}:${String(n).padStart(2, '0')}${h < 12 ? ' am' : ' pm'}`; };
 export const DAYS = 'UMTWRFS';     // Purdue's letters: R = Thursday, U = Sunday
