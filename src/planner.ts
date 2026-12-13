@@ -7,7 +7,7 @@ const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 interface Hooks {
   find: Locator; router: Router; layer: RouteLayer;
   go: (b: Bld) => void;                         // select + fly to a building
-  fit: (pts: THREE.Vector3[]) => void;          // frame a route
+  fit: (pts: THREE.Vector3[], stops: Bld[]) => void;  // frame a route and the pins of the classes it joins
   walk: (pts: THREE.Vector3[]) => void;         // start walk mode at the route start
   mark: (ids: Set<number>) => void;             // highlight today's buildings
   need: () => void;
@@ -16,7 +16,7 @@ interface Hooks {
 export function planner(h: Hooks) {
   const box = $('#sched'), btn = $<HTMLButtonElement>('#b-classes'), small = matchMedia('(max-width:720px)');
   let all = load(), view: 'day' | 'edit' = all.length ? 'day' : 'edit', day = new Date(), msg = '', run = 0;
-  let pins: { b: Bld; n: string }[] = [], legs: (Leg | null)[] = [], shown = -2;   // -2 none, -1 whole day, k leg k
+  let pins: { b: Bld; n: string }[] = [], legs: (Leg | null)[] = [], stops: (Bld | undefined)[] = [], shown = -2;   // -2 none, -1 whole day, k leg k
   const today = () => { const d = new Date(); d.setHours(12, 0, 0, 0); return d; }; day = today();
   const place = (c: Cls): Place | null => h.find(c.loc);
   /** Sit just under the search box and chips, whose height depends on how the chips wrap. */
@@ -29,13 +29,13 @@ export function planner(h: Hooks) {
   };
   btn.onclick = () => open(box.hidden);
   const show = (k: number) => {
-    h.layer.clear(); shown = k; const ls = k === -1 ? legs : [legs[k]], pts = ls.flatMap(l => l?.pts ?? []);
+    h.layer.clear(); shown = k; const ls = k === -1 ? legs : [legs[k]], pts = ls.flatMap(l => l?.pts ?? []), bs = (k === -1 ? stops : [stops[k], stops[k + 1]]).filter((b): b is Bld => !!b);
     for (const l of ls) if (l) h.layer.add(l.pts);
     box.querySelectorAll<HTMLElement>('.leg').forEach(e => e.classList.toggle('on', k === -1 || +e.dataset.leg! === k));
-    if (pts.length) h.fit(pts); if (small.matches) box.classList.add('min'); h.need();
+    if (small.matches) box.classList.add('min'); if (pts.length) h.fit(pts, bs); h.need(); // collapse the sheet first: fit measures what it leaves free
   };
   function render() {
-    const my = ++run, list = onDay(all, day), ps = list.map(place); legs = [];
+    const my = ++run, list = onDay(all, day), ps = list.map(place); legs = []; stops = ps.map(p => p?.b);
     // highlight and number today's buildings
     const ids = new Set<number>(), nums = new Map<Bld, number[]>(); ps.forEach((p, i) => { if (p) { ids.add(p.b.i); nums.set(p.b, [...nums.get(p.b) ?? [], i + 1]); } });
     if (view === 'day') { h.mark(ids); pins = [...nums].map(([b, n]) => ({ b, n: n.join('·') })); } else { h.mark(new Set()); pins = []; }
@@ -72,7 +72,7 @@ export function planner(h: Hooks) {
         <p>Add classes from a calendar file or type them in. They are saved in this browser only and never leave your device.</p>
         <label class="file wide">Import a calendar file (.ics)<input type="file" accept=".ics,text/calendar"></label>
         <label for="sched-add">Or type one class per line: course, building and room, days, time</label>
-        <textarea id="sched-add" rows="3" spellcheck="false" placeholder="CS 18000  WALC 1055  MWF 9:30-10:20&#10;MA 16100  REC 114  TR 1:30-2:45"></textarea>
+        <textarea id="sched-add" rows="3" spellcheck="false" placeholder="CS 18000  WALC 1055  MWF 9:30-10:20&#10;MA 16100  MATH 175  TR 1:30-2:45"></textarea>
         <button class="wide" data-add>Add classes</button>
         <div class="msg" role="status">${msg}</div>
         ${all.length ? `<ul class="list">${[...all].sort((a, b) => (a.days & -a.days) - (b.days & -b.days) || a.start - b.start).map(c => { const p = place(c); return `<li><div><strong>${esc(c.title)}</strong><small>${dayStr(c.days)} ${hm(c.start)} – ${hm(c.end)}${p ? ' · ' + esc(placeName(p)) : ''}${c.from || c.dates ? ` · ${esc(span(c))}` : ''}</small>${p ? '' : `<input data-loc="${c.id}" value="${esc(c.loc)}" aria-label="Building for ${esc(c.title)}" placeholder="Building code and room, e.g. WALC 1055"><small class="warn">Building not found. Type a code like WALC.</small>`}</div><button data-del="${c.id}" aria-label="Remove ${esc(c.title)}">×</button></li>`; }).join('')}</ul><button class="link" data-clear>Remove all classes</button>` : ''}

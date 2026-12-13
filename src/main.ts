@@ -89,11 +89,24 @@ async function boot() {
   addEventListener('keyup', e => { const k = e.key.toLowerCase(); keys.delete(K[k] ?? k); }); addEventListener('blur', () => keys.clear());
   $('#pad').querySelectorAll('button').forEach(b => { const k = b.dataset.k!; b.onpointerdown = () => keys.add(k); b.onpointerup = b.onpointerleave = b.onpointercancel = () => keys.delete(k); });
   canvas.addEventListener('pointermove', e => { if (walk && e.buttons) { yaw += e.movementX * .0042; pitch = THREE.MathUtils.clamp(pitch + e.movementY * .0035, -1.1, 1.2); need(); } });
-  const walkAlong = (pts: THREE.Vector3[]) => { if (pts.length < 2) return; if (!walk) setWalk(true); const a = pts[0], b = pts[Math.min(6, pts.length - 1)]; cam.position.set(a.x, groundAt(d, a.x, a.z) + 1.8, a.z); yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); pitch = .12; shadowKey = ''; need(); };
-  const fitPts = (pts: THREE.Vector3[]) => { const bb = new THREE.Box3().setFromPoints(pts), c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()), R = THREE.MathUtils.clamp(Math.max(s.x, s.z) * 1.4 + 100, 180, 2600), a = walk ? 0 : az(); if (walk) setWalk(false);
-    // keep the route clear of the class panel on wide screens (shift the view so the route centres in the free part), and nudge toward the camera so the near end is not cut off
-    const sp = $('#sched'), occ = !sp.hidden && W > 720 ? sp.getBoundingClientRect().right : 0, D = R * Math.hypot(.55, .95), span = 2 * D * Math.tan(cam.fov * Math.PI / 360) * cam.aspect, sh = occ / 2 / W * span;
-    const t = c.clone().add(new THREE.Vector3(-Math.cos(a) * sh + Math.sin(a) * R * .12, 0, Math.sin(a) * sh + Math.cos(a) * R * .12)); flyTo(t, new THREE.Vector3(t.x + Math.sin(a) * R * .55, t.y + R * .95, t.z + Math.cos(a) * R * .55)); };
+  // a route starts at a door on the wall line: stand a few metres out so the wall does not fill the view, and look about 20 m down the route
+  const walkAlong = (pts: THREE.Vector3[]) => { if (pts.length < 2) return; if (!walk) setWalk(true); const far = (i: number, m: number) => { const j = pts.findIndex((p, k) => k > i && p.distanceTo(pts[i]) >= m); return j < 0 ? pts.length - 1 : j; };
+    const ia = Math.min(far(0, 5), pts.length - 2), a = pts[ia], b = pts[far(ia, 20)]; cam.position.set(a.x, groundAt(d, a.x, a.z) + 1.8, a.z); yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); pitch = .12; shadowKey = ''; need(); };
+  // frame a route, plus the pins of its class buildings (drawn above the roof as in pin() below, so leave room for the badge), inside the part of the
+  // screen no panel covers: right of the desktop panel, or between the search bar and the bottom sheet on phones. Perspective makes one step inexact,
+  // so re-centre and rescale against a scratch camera a few times.
+  const fitPts = (route: THREE.Vector3[], stops: Bld[] = []) => { const pts = [...route, ...stops.map(b => new THREE.Vector3(b.x, (b.z ?? 0) + b.h + 6, -b.y))]; if (!pts.length) return; const a = walk ? 0 : az(); if (walk) setWalk(false);
+    const sp = $('#sched'), phone = W <= 720, r = sp.hidden ? null : sp.getBoundingClientRect(), m = 32, L = (!phone && r ? r.right : 0) + m, Rt = W - (phone ? 0 : 66) - m, T = (phone ? $('#top').getBoundingClientRect().bottom : 0) + m + 28, B = (phone && r ? r.top : H - $('#credit').offsetHeight) - m, fw = Math.max(Rt - L, 80), fh = Math.max(B - T, 80);
+    const bb = new THREE.Box3().setFromPoints(pts), s = bb.getSize(new THREE.Vector3()), t = bb.getCenter(new THREE.Vector3()), dir = new THREE.Vector3(Math.sin(a) * .55, .95, Math.cos(a) * .55).normalize(), k = cam.clone(), v = new THREE.Vector3(), rt = new THREE.Vector3(), up = new THREE.Vector3();
+    let D = THREE.MathUtils.clamp(Math.max(s.x, s.z) * 1.6 + 110, 200, 4000);
+    for (let it = 0; it < 6; it++) {
+      k.position.copy(t).addScaledVector(dir, D); k.lookAt(t); k.updateMatrixWorld(); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of pts) { v.copy(p).project(k); const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const px = 2 * D * Math.tan(k.fov * Math.PI / 360) / H; rt.setFromMatrixColumn(k.matrixWorld, 0); up.setFromMatrixColumn(k.matrixWorld, 1);
+      t.addScaledVector(rt, ((x0 + x1) / 2 - (L + Rt) / 2) * px).addScaledVector(up, ((T + B) / 2 - (y0 + y1) / 2) * px);
+      D = THREE.MathUtils.clamp(D * Math.max((x1 - x0) / fw, (y1 - y0) / fh, .3), 200, 4000);
+    }
+    flyTo(t, t.clone().addScaledVector(dir, D)); };
   const plan = planner({ find: locator(d.blds, byCode), router, layer: route, go: b => select(b, true), fit: fitPts, walk: walkAlong, mark: ids => { classIds = ids; states(); need(); }, need });
   // --- labels -----------------------------------------------------------------------
   const L = d.blds.filter(b => b.off && b.off.some(o => byCode.get(o.c) === b)).sort((a, b) => b.area - a.area).map(b => ({ b, t: tag(b), v: new THREE.Vector3(b.x, (b.z ?? 0) + b.h + 5, -b.y) })), v = new THREE.Vector3();

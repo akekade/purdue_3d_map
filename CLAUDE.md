@@ -98,7 +98,7 @@ Pipeline (Python venv in `.venv`, see README for the pip list):
 
 ## Known gaps
 
-- Some timetable building codes are not in the March 2025 building list (`EE` -> `BHEE`, `REC` -> `CREC`, …); add them to `ALIAS` in `schedule.ts`. Heavilon Hall (HEAV) has no footprint at all.
+- Some timetable building codes are not in the March 2025 building list (`EE` -> `BHEE`, `COREC` -> `CREC`, …); add them to `ALIAS` in `schedule.ts`. Heavilon Hall (HEAV) and the Recitation Building (REC) are in neither the building list nor OSM, so they have no footprint; don't alias `REC` to the CoRec (`CREC`).
 - Windows are procedural; street lamps are decorative; newer buildings have estimated heights.
 - Routes are door-to-door outdoors only: no indoor corridors or tunnels between buildings, no traffic lights, no accessibility (step-free) option yet. Buildings without mapped OSM entrances get up to three synthetic doors at the outline points nearest a path.
 

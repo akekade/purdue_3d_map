@@ -30,7 +30,7 @@ export function onDay(all: Cls[], d: Date) {
 }
 // --- matching a location string to a building ------------------------------------------
 /** Codes used by the timetable that differ from the 2025 building list. */
-export const ALIAS: Record<string, string> = { EE: 'BHEE', REC: 'CREC', HICKS: 'HIKS', SCHL: 'SCHM', COREC: 'CREC' };
+export const ALIAS: Record<string, string> = { EE: 'BHEE', HICKS: 'HIKS', SCHL: 'SCHM', COREC: 'CREC' };
 /** Common names the building list spells differently. */
 const NAMES: [string, string][] = [['electrical engineering building', 'BHEE'], ['electrical engineering bldg', 'BHEE'], ['corec', 'CREC'], ['co rec', 'CREC'], ['lawson computer science building', 'LWSN'], ['union', 'PMU']];
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
